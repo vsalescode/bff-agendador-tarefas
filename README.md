@@ -46,7 +46,17 @@ git clone https://github.com/vsalescode/bff-agendador-tarefas.git
 .\gradlew.bat bootRun
 ```
 
-Cada repositório explica a sua configuração. No BFF, `application.properties` define as URLs dos serviços, o horário do job (`cron.horario`) e a conta técnica usada pelo job (`usuario.email` e `usuario.senha`), que precisa estar cadastrada no serviço de usuário.
+Cada repositório explica a sua configuração. No BFF, as variáveis de ambiente são:
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `USUARIO_URL` | `localhost:8080/usuario` | Serviço de usuário |
+| `TAREFAS_URL` | `localhost:8081/tarefas` | Serviço de tarefas |
+| `NOTIFICACAO_URL` | `localhost:8082/email` | Serviço de notificação |
+| `JOB_USUARIO_EMAIL` | `admin@admin.com` | Conta técnica que o job usa para fazer login |
+| `JOB_USUARIO_SENHA` | `admin@admin` | Senha dessa conta |
+
+A conta técnica precisa estar cadastrada no serviço de usuário. O horário do job fica em `cron.horario`, no `application.properties`.
 
 Com tudo no ar, a documentação fica em `http://localhost:8083/swagger-ui/index.html`.
 
@@ -93,6 +103,5 @@ Ainda não há testes automatizados. O CI no GitHub Actions compila o projeto em
 ## Limitações e próximos passos
 
 - Testes automatizados de unidade e de integração
-- Configuração por variáveis de ambiente em vez de valores fixos no `application.properties`
 - Docker Compose para subir os quatro serviços e os bancos com um comando
 - Fila de mensagens no lugar das chamadas síncronas do job, para reprocessar falhas de envio
