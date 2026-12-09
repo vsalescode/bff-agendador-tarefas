@@ -1,264 +1,107 @@
-# 📅 Agendador de Tarefas - Arquitetura de Microsserviços
-
-Um sistema distribuído para gestão e notificação automática de tarefas,
-construído com **Java 17**, **Spring Boot 3** e **Arquitetura de
-Microsserviços**.
-
-------------------------------------------------------------------------
-
-## 🚀 Visão Geral
-
-Este projeto é um ecossistema completo composto por **4 microsserviços**
-que se comunicam via **OpenFeign** para garantir o agendamento,
-segurança e notificação de eventos por e-mail.
-
-A arquitetura foi desenhada para ser **escalável**, separando
-responsabilidades de autenticação, regra de negócio (Core), notificações
-e orquestração.
-
-------------------------------------------------------------------------
-
-## 🏗️ Arquitetura do Sistema
-
-O sistema opera com um **BFF (Backend for Frontend)** atuando como
-orquestrador central e Scheduler.
-
-### 📌 Fluxo Geral
-
-Cliente → BFF → Microsserviços (Auth, Core, Notificação)
-
-### 🔄 Automação (Cron Job)
-
--   O BFF executa um **cron job a cada 5 minutos**
--   Realiza auto-login com conta de serviço
--   Busca tarefas próximas do horário de execução
--   Envia e-mail via microsserviço de Notificação
--   Atualiza status da tarefa para `NOTIFICADO`
-
-------------------------------------------------------------------------
-
----
-
-## 🧩 Arquitetura de Microsserviços
-
-O ecossistema é composto por quatro serviços independentes, cada um com responsabilidade bem definida, seguindo princípios de **Single Responsibility** e **Arquitetura Distribuída**.
-
-````mermaid
-flowchart TB
-    %% =========================
-    %% 🎨 Definição de Estilos
-    %% =========================
-    classDef client fill:#fafafa,stroke:#1a1a1a,stroke-width:2px,color:#1a1a1a
-    classDef gateway fill:#e3f2fd,stroke:#0d47a1,stroke-width:2px,color:#0d47a1,font-weight:bold
-    classDef service fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#4e342e
-    classDef infra fill:#ede7f6,stroke:#5e35b1,stroke-width:2px,color:#311b92
-    classDef database fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px,color:#1b5e20
-    classDef scheduler fill:#fce4ec,stroke:#ad1457,stroke-width:2px,color:#880e4f
-
-    %% =========================
-    %% 👤 Camada Cliente
-    %% =========================
-    Cliente["📱 Aplicação Cliente<br/>(Web / Mobile)"]:::client
-
-    %% =========================
-    %% 🚪 Camada de Orquestração
-    %% =========================
-    subgraph Camada_BFF ["Camada de Orquestração (Backend for Frontend)"]
-        BFF["🚀 BFF Agendador<br/>(Spring Boot - :8083)"]:::gateway
-        Agendador[["⏰ Agendador de Tarefas<br/>(Quartz / @Scheduled)"]]:::scheduler
-    end
-
-    %% =========================
-    %% 🧠 Camada de Microsserviços
-    %% =========================
-    subgraph Microsservicos ["Camada de Domínio (Microsserviços)"]
-        direction LR
-        AuthService["🔐 Serviço de Identidade<br/>(User Service - :8080)<br/>JWT / Autenticação"]:::service
-        TaskService["⚙️ Serviço de Tarefas<br/>(Core Service - :8081)<br/>Regras de Negócio"]:::service
-        MailService["📧 Serviço de Notificação<br/>(Mail Service - :8082)<br/>Envio de Emails"]:::infra
-    end
-
-    %% =========================
-    %% 🗄️ Camada de Persistência
-    %% =========================
-    subgraph Persistencia ["Camada de Dados"]
-        Postgres[("🐘 PostgreSQL<br/>Dados de Usuário")]:::database
-        Mongo[("🍃 MongoDB<br/>Tarefas e Eventos")]:::database
-    end
-
-    %% =========================
-    %% 🔄 Fluxo Externo
-    %% =========================
-    Cliente -->|"HTTP REST<br/>JSON + JWT"| BFF
-
-    %% =========================
-    %% 🔗 Comunicação Interna
-    %% =========================
-    BFF <-->|"OpenFeign<br/>Validação de Token"| AuthService
-    BFF <-->|"OpenFeign<br/>CRUD de Tarefas"| TaskService
-    BFF -->|"OpenFeign<br/>Disparo de Email"| MailService
-
-    %% =========================
-    %% 💾 Acesso a Banco
-    %% =========================
-    AuthService --- Postgres
-    TaskService --- Mongo
-
-    %% =========================
-    %% ⏳ Automação (Fluxo Assíncrono)
-    %% =========================
-    Agendador -.->|"1️⃣ Execução via Cron"| BFF
-    BFF -.->|"2️⃣ Buscar Tarefas Pendentes"| TaskService
-    BFF -.->|"3️⃣ Enviar Notificações"| MailService
-    BFF -.->|"4️⃣ Atualizar Status"| TaskService
-
-    %% =========================
-    %% 🎯 Estilização de Links
-    %% =========================
-    linkStyle 0 stroke:#0d47a1,stroke-width:2px
-    linkStyle 1,2,3 stroke:#424242,stroke-width:1.5px
-    linkStyle 6,7,8,9 stroke:#c62828,stroke-width:2px,stroke-dasharray: 5 5
-
-````
----
-
-### 🔵 Usuario Service  
-📍 **Porta:** `8080`  
-🔗 **Repositório:** https://github.com/vsalescode/usuario  
-
-**Responsabilidade:** Identity Provider e gestão de usuários.
-
-**Stack Principal:**
-- PostgreSQL  
-- Spring Security  
-- JWT (Autenticação Stateless)  
-- JPA / Hibernate  
+# Agendador de Tarefas: BFF
 
-**Funções:**
-- Cadastro e autenticação de usuários  
-- Emissão de Token JWT  
-- Gestão de endereços e telefones  
-- Proteção de rotas sensíveis  
+Porta de entrada de um sistema de agendamento de tarefas dividido em quatro microsserviços. O usuário cadastra tarefas com data e hora, e o sistema envia um e-mail de lembrete quando o evento se aproxima. Este serviço (Backend for Frontend) expõe a API pública, documentada com Swagger, repassa as chamadas aos demais serviços com OpenFeign e roda o job agendado que dispara as notificações.
 
----
+## Arquitetura
 
-### 🟠 Tarefas Core  
-📍 **Porta:** `8081`  
-🔗 **Repositório:** https://github.com/vsalescode/agendador-tarefas  
+| Serviço | Porta | Responsabilidade | Banco |
+|---|---|---|---|
+| [bff-agendador-tarefas](https://github.com/vsalescode/bff-agendador-tarefas) | 8083 | API pública, Swagger e job de notificações | - |
+| [usuario](https://github.com/vsalescode/usuario) | 8080 | Cadastro, login e emissão do token JWT | PostgreSQL |
+| [agendador-tarefas](https://github.com/vsalescode/agendador-tarefas) | 8081 | CRUD de tarefas e busca por período | MongoDB |
+| [notificacao](https://github.com/vsalescode/notificacao) | 8082 | Envio do e-mail em HTML com Thymeleaf | - |
 
-**Responsabilidade:** Núcleo de regras de negócio e persistência de tarefas.
+Fluxo de uma notificação:
 
-**Stack Principal:**
-- MongoDB  
-- Spring Data MongoDB  
-- OpenFeign (integração com User Service)  
+1. A cada 5 minutos o job (`@Scheduled`) faz login no serviço de usuário com uma conta técnica.
+2. Busca no serviço de tarefas as tarefas `PENDENTE` com evento na próxima hora.
+3. Para cada tarefa, pede ao serviço de notificação que envie o e-mail.
+4. Marca a tarefa como `NOTIFICADO`. Se uma tarefa falhar, o erro é registrado e as demais continuam.
 
-**Funções:**
-- CRUD de tarefas  
-- Consultas por intervalo de tempo  
-- Gerenciamento de status (`PENDENTE → NOTIFICADO → CANCELADO`)  
-- Base de dados otimizada para o Scheduler  
+## Funcionalidades
 
----
+- Cadastro e login de usuários, com endereços e telefones
+- CRUD de tarefas do usuário autenticado e busca por período
+- Alteração do status da notificação (`PENDENTE`, `NOTIFICADO`, `CANCELADO`)
+- Job agendado que envia os lembretes por e-mail
+- Documentação interativa da API com Swagger (springdoc-openapi)
+- Erros dos serviços internos traduzidos para respostas HTTP por um `ErrorDecoder` do Feign
 
-### 🟣 Notification Service  
-📍 **Porta:** `8082`  
-🔗 **Repositório:** https://github.com/vsalescode/notificacao  
+## Tecnologias
 
-**Responsabilidade:** Renderização e envio de e-mails.
+Java 17, Spring Boot 4, Spring Cloud OpenFeign, springdoc-openapi, Lombok e Gradle.
 
-**Stack Principal:**
-- Thymeleaf  
-- Spring Mail (JavaMailSender)  
-- SMTP  
+## Rodando localmente
 
-**Funções:**
-- Processamento de templates HTML  
-- Envio de e-mails responsivos  
-- Tratamento de falhas SMTP  
-- Serviço stateless (sem banco de dados)  
+Pré-requisitos: Java 17, PostgreSQL e MongoDB locais e uma conta SMTP para o envio de e-mails. Os quatro serviços precisam estar no ar; suba nesta ordem:
 
----
+```powershell
+# em pastas separadas
+git clone https://github.com/vsalescode/usuario.git
+git clone https://github.com/vsalescode/agendador-tarefas.git
+git clone https://github.com/vsalescode/notificacao.git
+git clone https://github.com/vsalescode/bff-agendador-tarefas.git
 
-### 🟢 BFF Agendador  
-📍 **Porta:** `8083`  
-🔗 **Repositório:** Este serviço  
+# em um terminal para cada serviço
+.\gradlew.bat bootRun
+```
 
-**Responsabilidade:** Orquestração e automação do sistema.
+Cada repositório explica a sua configuração. No BFF, as variáveis de ambiente são:
 
-**Stack Principal:**
-- Spring Cloud OpenFeign  
-- Scheduler (Cron Job)  
-- API Gateway  
+| Variável | Padrão | Uso |
+|---|---|---|
+| `USUARIO_URL` | `localhost:8080/usuario` | Serviço de usuário |
+| `TAREFAS_URL` | `localhost:8081/tarefas` | Serviço de tarefas |
+| `NOTIFICACAO_URL` | `localhost:8082/email` | Serviço de notificação |
+| `JOB_USUARIO_EMAIL` | `admin@admin.com` | Conta técnica que o job usa para fazer login |
+| `JOB_USUARIO_SENHA` | `admin@admin` | Senha dessa conta |
 
-**Funções:**
-- Gateway central para o front-end  
-- Auto-login para geração de JWT  
-- Execução periódica do cron  
-- Coordenação entre Core e Notification  
-- Atualização automática de status  
+A conta técnica precisa estar cadastrada no serviço de usuário. O horário do job fica em `cron.horario`, no `application.properties`.
 
----
+Com tudo no ar, a documentação fica em `http://localhost:8083/swagger-ui/index.html`.
 
-------------------------------------------------------------------------
+## Uso
 
-## 🛠️ Tecnologias Utilizadas
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/usuario` | Cadastra um usuário |
+| `POST` | `/usuario/login` | Autentica e devolve o token `Bearer` |
+| `GET` | `/usuario?email=` | Busca um usuário pelo e-mail |
+| `PUT` | `/usuario` | Atualiza o usuário do token |
+| `POST` / `PUT` | `/usuario/endereco`, `/usuario/telefone` | Cadastra ou atualiza endereço e telefone |
+| `DELETE` | `/usuario/{email}` | Remove um usuário |
+| `POST` | `/tarefas` | Cria uma tarefa para o usuário do token |
+| `GET` | `/tarefas` | Lista as tarefas do usuário do token |
+| `GET` | `/tarefas/eventos?dataInicial=&dataFinal=` | Lista tarefas por período |
+| `PUT` | `/tarefas?id=` | Atualiza uma tarefa |
+| `PATCH` | `/tarefas?id=&status=` | Altera o status da notificação |
+| `DELETE` | `/tarefas?id=` | Remove uma tarefa |
 
--   Java 17
--   Spring Boot 3
--   Spring Security & JWT
--   Spring Cloud OpenFeign
--   MongoDB
--   PostgreSQL
--   Thymeleaf
--   Swagger / OpenAPI
--   Docker (Opcional)
+Exemplo do fluxo principal:
 
-------------------------------------------------------------------------
+```powershell
+$token = Invoke-RestMethod -Method Post http://localhost:8083/usuario/login `
+  -ContentType 'application/json' -Body '{ "email": "ana@exemplo.com", "senha": "123456" }'
 
-## ⚙️ Como Executar
+Invoke-RestMethod -Method Post http://localhost:8083/tarefas `
+  -Headers @{ Authorization = $token } -ContentType 'application/json' `
+  -Body '{ "nomeTarefa": "Reunião", "descricao": "Revisar sprint", "dataEvento": "20-12-2026 14:30:00" }'
+```
 
-### ✅ Pré-requisitos
+As datas usam o formato `dd-MM-yyyy HH:mm:ss`.
 
--   Java 17+
--   Maven
--   MongoDB
--   PostgreSQL
+## Testes
 
-### 🗄️ Banco de Dados
+Ainda não há testes automatizados. O CI no GitHub Actions compila o projeto em cada pull request para a `master`.
 
-Crie:
+## Decisões de projeto
 
--   PostgreSQL: `db_usuarios`
--   MongoDB: `db_agendador`
+- **BFF como porta única:** o cliente fala só com um serviço, e as URLs e os detalhes dos serviços internos ficam escondidos atrás dele.
+- **Bancos diferentes por serviço:** usuários são relacionais (PostgreSQL); tarefas são documentos independentes (MongoDB).
+- **Job no BFF:** o agendamento fica no serviço que já conhece os outros três, sem acoplar o serviço de tarefas ao de e-mail.
 
-### ▶️ Ordem de Inicialização
+## Limitações e próximos passos
 
-1.  Usuario Service (8080)
-2.  Tarefas Core (8081)
-3.  Notificação Service (8082)
-4.  BFF Agendador (8083)
-
-### 🧪 Testes
-
-Acesse:
-
-    http://localhost:8083/swagger-ui.html
-
-1.  Crie um usuário
-2.  Faça login
-3.  Cadastre uma tarefa
-4.  Aguarde o cron executar
-
-------------------------------------------------------------------------
-
-## 👨‍💻 Autor
-
-Desenvolvido por **João Victor**
-
-🔗 [LinkedIn](https://www.linkedin.com/in/vsalescode/)
-🌐 [Portfólio](https://portfolio-vsalescode.vercel.app/)
-
-
-
-    
+- Testes automatizados de unidade e de integração
+- Docker Compose para subir os quatro serviços e os bancos com um comando
+- Fila de mensagens no lugar das chamadas síncronas do job, para reprocessar falhas de envio
